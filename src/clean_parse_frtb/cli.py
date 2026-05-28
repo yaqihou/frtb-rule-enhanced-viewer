@@ -12,6 +12,7 @@ from clean_parse_frtb.document import write_document_record
 from clean_parse_frtb.entities import export_entities
 from clean_parse_frtb.extraction import extract_pages, inspect_pdf, parse_page_selection
 from clean_parse_frtb.hierarchy import build_nodes
+from clean_parse_frtb.html_app import build_review_report, build_viewer
 from clean_parse_frtb.io_utils import clean_output, read_jsonl, write_jsonl
 from clean_parse_frtb.markdown import build_markdown_for_output
 from clean_parse_frtb.references import build_references
@@ -109,6 +110,27 @@ def merge_agent_results_command(
     """Merge proposed issue records from harness agent results."""
     merged = merge_agent_results(output, agent_results)
     rprint({"merged_issues": len(merged)})
+
+
+@app.command("build-viewer")
+def build_viewer_command(
+    output: Path = typer.Option(DEFAULT_OUTPUT),
+    destination: Path | None = typer.Option(None),
+) -> None:
+    """Build a standalone interactive HTML viewer from parser output."""
+    path = build_viewer(output, destination)
+    rprint({"viewer": str(path)})
+
+
+@app.command("build-review-report")
+def build_review_report_command(
+    output: Path = typer.Option(DEFAULT_OUTPUT),
+    destination: Path | None = typer.Option(None),
+    limit: int = typer.Option(500, min=1),
+) -> None:
+    """Build a standalone HTML human review request report."""
+    path = build_review_report(output, destination, limit)
+    rprint({"review_report": str(path)})
 
 
 @app.command("run-all")
