@@ -1,0 +1,286 @@
+{
+  "expected_response_schema": {
+    "$defs": {
+      "ReferenceCandidate": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence": {
+            "default": 0.5,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "local_text_span": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Local Text Span",
+            "type": "array"
+          },
+          "reference_type": {
+            "default": "unknown",
+            "title": "Reference Type",
+            "type": "string"
+          },
+          "source_text": {
+            "title": "Source Text",
+            "type": "string"
+          },
+          "target_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target Hint"
+          }
+        },
+        "required": [
+          "source_text"
+        ],
+        "title": "ReferenceCandidate",
+        "type": "object"
+      },
+      "RegionQuality": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence": {
+            "default": 0.9,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "missing_or_uncertain_text": {
+            "default": false,
+            "title": "Missing Or Uncertain Text",
+            "type": "boolean"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "title": "RegionQuality",
+        "type": "object"
+      },
+      "StructureHint": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence": {
+            "default": 0.9,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Heading"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "local_text_span": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Local Text Span",
+            "type": "array"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Number"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "label"
+        ],
+        "title": "StructureHint",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "clean_text": {
+        "title": "Clean Text",
+        "type": "string"
+      },
+      "footnotes": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Footnotes",
+        "type": "array"
+      },
+      "formulas": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Formulas",
+        "type": "array"
+      },
+      "quality": {
+        "$ref": "#/$defs/RegionQuality"
+      },
+      "references": {
+        "items": {
+          "$ref": "#/$defs/ReferenceCandidate"
+        },
+        "title": "References",
+        "type": "array"
+      },
+      "region_kind": {
+        "title": "Region Kind",
+        "type": "string"
+      },
+      "structure": {
+        "items": {
+          "$ref": "#/$defs/StructureHint"
+        },
+        "title": "Structure",
+        "type": "array"
+      },
+      "tables": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Tables",
+        "type": "array"
+      },
+      "visible_text": {
+        "title": "Visible Text",
+        "type": "string"
+      }
+    },
+    "required": [
+      "region_kind",
+      "visible_text",
+      "clean_text"
+    ],
+    "title": "RegionParsePayload",
+    "type": "object"
+  },
+  "input": {
+    "bboxes": [
+      [
+        73.7,
+        545.482,
+        390.88,
+        709.58
+      ]
+    ],
+    "document_id": "eu:575-2013:2026-06-26",
+    "id": "llm-input:article-115:v1",
+    "input_asset_paths": [],
+    "input_mode": "image_crop",
+    "input_sha256": "91cc52c4383a67e64638157ee23b527085402423b831af464d8b89082f1e61fb",
+    "issues": [],
+    "neighbor_snippet_ids": [],
+    "page_numbers": [
+      168
+    ],
+    "prompt_template_id": "bounded-region-parser-v1",
+    "schema_id": "llm-region-parse-v1",
+    "source_node_id": "eu:575-2013:2026-06-26:article-115",
+    "source_snippet_ids": [
+      "snippet:node:eu-575-2013-2026-06-26-article-115:p0168:01"
+    ],
+    "stage1_context": {
+      "child_count": 5,
+      "children": [
+        {
+          "id": "eu:575-2013:2026-06-26:article-115:paragraph-1",
+          "label": "1.",
+          "number": "1",
+          "text_clean": "Exposures to regional governments or local authorities for which a credit assessment by a nominated ECAI is not available shall be assigned a risk weight in accordance with the credit quality step to which exposures to the central government of the jurisdiction in which regional governments or local authorities are incorporated are assigned in accordance with Table 2. Table 2 Credit quality step 1 2 3 4 5 6 Risk weight 20 % 50 % 100 % 100 % 100 % 150 % For exposures referred to in the first subparagraph, a risk weight of 100 % shall be assigned where the central government of the juris­ diction in which regional governments or local authorities are incor­ porated is unrated.",
+          "type": "paragraph"
+        },
+        {
+          "id": "eu:575-2013:2026-06-26:article-115:paragraph-2",
+          "label": "2.",
+          "number": "2",
+          "text_clean": "By way of derogation from paragraphs - 1 and 1, exposures to regional governments or local authorities shall be treated as exposures to the central government in whose jurisdiction they are established where there is no difference in risk between such exposures because of the specific revenue-raising powers of the former, and the existence of specific institutional arrangements the effect of which is to reduce their risk of default. ◄ EBA shall maintain a publicly available database of all regional governments and local authorities within the Union which relevant competent authorities treat as exposures to their central governments.",
+          "type": "paragraph"
+        },
+        {
+          "id": "eu:575-2013:2026-06-26:article-115:paragraph-3",
+          "label": "3.",
+          "number": "3",
+          "text_clean": "Exposures to churches or religious communities constituted in the form of a legal person under public law shall, in so far as they raise taxes in accordance with legal acts conferring on them the right to do so, be treated as exposures to regional governments and local author­ ities. In that case, paragraph 2 shall not apply.",
+          "type": "paragraph"
+        },
+        {
+          "id": "eu:575-2013:2026-06-26:article-115:paragraph-4",
+          "label": "4.",
+          "number": "4",
+          "text_clean": "By way of derogation from paragraphs - 1 and 1, where competent authorities of a third-country which applies supervisory and regulatory arrangements at least equivalent to those applied in the Union treat exposures to regional governments or local authorities as exposures to their central government and there is no difference in risk between such exposures because of the specific revenue-raising powers of regional government or local authorities and to specific institutional arrangements to reduce the risk of default, institutions may risk weight exposures to such regional governments and local authorities in the same manner. ◄ For the purposes of this paragraph, the Commission may adopt, by way of implementing acts, and subject to the examination procedure referred to in Article 464(2), a decision as to whether a third country applies supervisory and regulatory arrangements at least equivalent to those applied in the Union. In the absence of such a decision, until 1 January 2015, institutions may continue to apply the treatment set out in this paragraph to the third country where the relevant competent authorities had approved the third country as eligible for that treatment before 1 January 2014.",
+          "type": "paragraph"
+        },
+        {
+          "id": "eu:575-2013:2026-06-26:article-115:paragraph-5",
+          "label": "5.",
+          "number": "5",
+          "text_clean": "By way of derogation from paragraphs - 1 and 1, exposures to regional governments or local authorities of the Member States that are not referred to in paragraphs 2, 3 and 4 and are denominated and funded in the domestic currency of that regional government or local authority shall be assigned a risk weight of 20 %.",
+          "type": "paragraph"
+        }
+      ],
+      "heading_hint": null,
+      "label": "Article 115",
+      "node_id_hint": "eu:575-2013:2026-06-26:article-115",
+      "node_type_hint": "article",
+      "number": "115",
+      "page_numbers": [
+        168
+      ],
+      "text_clean": "Article 115 Exposures to regional governments or local authorities -1. Exposures to regional governments or local authorities for which a credit assessment by a nominated ECAI is available shall be assigned a risk weight in accordance with Table 1 which corresponds to the credit assessment of the ECAI in accordance with Article 136. Table 1 Credit quality step 1 2 3 4 5 6 Risk weight 20 % 50 % 50 % 100 % 100 % 150 %",
+      "text_original": "Article 115\nExposures to regional governments or local authorities\n▼M17\n-1.\nExposures to regional governments or local authorities for which\na credit assessment by a nominated ECAI is available shall be assigned\na risk weight in accordance with Table 1 which corresponds to the\ncredit assessment of the ECAI in accordance with Article 136.\nTable 1\nCredit quality step\n1\n2\n3\n4\n5\n6\nRisk weight\n20 %\n50 %\n50 %\n100 %\n100 %\n150 %"
+    },
+    "stage1_run_id": "stage1-current",
+    "status": "ready"
+  },
+  "instructions_file": "agents/stage2-region-parser.md",
+  "parser_agent": "stage2-region-parser",
+  "task_id": "parser-task-00001"
+}

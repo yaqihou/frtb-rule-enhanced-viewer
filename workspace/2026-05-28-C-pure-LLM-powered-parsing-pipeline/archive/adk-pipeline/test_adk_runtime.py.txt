@@ -1,0 +1,87 @@
+from __future__ import annotations
+
+import pytest
+
+from clean_parse_frtb_llm.adk_runtime import create_model, parse_json_output
+from clean_parse_frtb_llm.config import LlmSettings
+
+
+def test_parse_json_output_accepts_plain_json() -> None:
+    assert parse_json_output('{"region_kind": "legal_text"}') == {"region_kind": "legal_text"}
+
+
+def test_parse_json_output_strips_markdown_fence() -> None:
+    text = """```json
+{"region_kind": "legal_text", "clean_text": "x"}
+```"""
+
+    assert parse_json_output(text) == {"region_kind": "legal_text", "clean_text": "x"}
+
+
+def test_parse_json_output_extracts_embedded_object() -> None:
+    assert parse_json_output('prefix {"region_kind": "legal_text"} suffix') == {
+        "region_kind": "legal_text"
+    }
+
+
+def test_parse_json_output_prefers_region_payload_from_noisy_response() -> None:
+    text = """The model reasoned with {'not': 'json'} first.
+```json
+{
+  "region_kind": "legal_text",
+  "visible_text": "Article 115",
+  "clean_text": "Article 115",
+  "structure": [],
+  "references": [],
+  "formulas": [],
+  "tables": [],
+  "footnotes": [],
+  "quality": {"confidence": 0.9, "missing_or_uncertain_text": false, "notes": []}
+}
+```
+Done."""
+
+    parsed = parse_json_output(text)
+
+    assert parsed["region_kind"] == "legal_text"
+    assert parsed["visible_text"] == "Article 115"
+
+
+def test_create_model_uses_configured_endpoint_parameter(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+
+    class FakeLiteLlm:
+        def __init__(self, **kwargs: object) -> None:
+            captured.update(kwargs)
+
+    import google.adk.models.lite_llm
+
+    monkeypatch.setattr(google.adk.models.lite_llm, "LiteLlm", FakeLiteLlm)
+
+    create_model(_settings(endpoint_parameter="base_url"))
+
+    assert captured["model"] == "openai/test-model"
+    assert captured["api_key"] == "secret-key"
+    assert captured["base_url"] == "https://example.test/v1"
+    assert "api_base" not in captured
+
+
+def _settings(endpoint_parameter: str = "api_base") -> LlmSettings:
+    from pathlib import Path
+
+    return LlmSettings(
+        api_base="https://example.test/v1",
+        api_key="secret-key",
+        model="openai/test-model",
+        endpoint_parameter=endpoint_parameter,
+        timeout_seconds=120,
+        max_retries=3,
+        retry_delay_seconds=0,
+        concurrency=1,
+        batch_size=1,
+        cache_dir=Path("output-llm-cache"),
+        raw_response_dir=Path("output-llm-cache/raw-responses"),
+        input_mode="text_with_bbox",
+        runtime="adk",
+        verbose=False,
+    )

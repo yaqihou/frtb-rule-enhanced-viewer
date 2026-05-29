@@ -1,0 +1,104 @@
+{
+  "nodes": [
+    {
+      "confidence": 0.9,
+      "heading": null,
+      "id": "llm:eu:575-2013:2026-06-26:article-115",
+      "issues": [],
+      "label": "Article 115",
+      "number": "115",
+      "source": {
+        "bboxes": [
+          [
+            73.7,
+            545.482,
+            390.88,
+            709.58
+          ]
+        ],
+        "extraction_method": "stage2_mock_llm",
+        "llm_input_id": "llm-input:article-115:v1",
+        "llm_response_id": "llm-response:article-115:v1",
+        "pages": [
+          168
+        ],
+        "snippets": [
+          "snippet:node:eu-575-2013-2026-06-26-article-115:p0168:01"
+        ]
+      },
+      "stage1_node_id": "eu:575-2013:2026-06-26:article-115",
+      "structure": [
+        {
+          "confidence": 0.95,
+          "heading": null,
+          "label": "Article 115",
+          "local_text_span": [
+            0,
+            419
+          ],
+          "number": "115",
+          "type": "article"
+        },
+        {
+          "confidence": 0.9,
+          "heading": null,
+          "label": "1.",
+          "local_text_span": [
+            null,
+            null
+          ],
+          "number": "1",
+          "type": "paragraph"
+        },
+        {
+          "confidence": 0.9,
+          "heading": null,
+          "label": "2.",
+          "local_text_span": [
+            null,
+            null
+          ],
+          "number": "2",
+          "type": "paragraph"
+        },
+        {
+          "confidence": 0.9,
+          "heading": null,
+          "label": "3.",
+          "local_text_span": [
+            null,
+            null
+          ],
+          "number": "3",
+          "type": "paragraph"
+        },
+        {
+          "confidence": 0.9,
+          "heading": null,
+          "label": "4.",
+          "local_text_span": [
+            null,
+            null
+          ],
+          "number": "4",
+          "type": "paragraph"
+        },
+        {
+          "confidence": 0.9,
+          "heading": null,
+          "label": "5.",
+          "local_text_span": [
+            null,
+            null
+          ],
+          "number": "5",
+          "type": "paragraph"
+        }
+      ],
+      "text_clean": "Article 115 Exposures to regional governments or local authorities -1. Exposures to regional governments or local authorities for which a credit assessment by a nominated ECAI is available shall be assigned a risk weight in accordance with Table 1 which corresponds to the credit assessment of the ECAI in accordance with Article 136. Table 1 Credit quality step 1 2 3 4 5 6 Risk weight 20 % 50 % 50 % 100 % 100 % 150 %",
+      "text_visible": "Article 115 Exposures to regional governments or local authorities -1. Exposures to regional governments or local authorities for which a credit assessment by a nominated ECAI is available shall be assigned a risk weight in accordance with Table 1 which corresponds to the credit assessment of the ECAI in accordance with Article 136. Table 1 Credit quality step 1 2 3 4 5 6 Risk weight 20 % 50 % 50 % 100 % 100 % 150 %",
+      "type": "article"
+    }
+  ],
+  "page_number": 168
+}

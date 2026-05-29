@@ -16,9 +16,11 @@
 ## Implementation Direction
 
 - Build a PDF-first pipeline that emits page-level Markdown for review and JSON/JSONL as the authoritative data layer.
-- Expected output files are `output/document.json`, `output/nodes.jsonl`, `output/references.jsonl`, `output/correlation-tables.jsonl`, `output/issues.jsonl`, `output/validation-summary.json`, `output/pages/page-NNNN.json`, and `output/pages/page-NNNN.md`.
+- Expected output files are `output/document.json`, `output/nodes.jsonl`, `output/references.jsonl`, `output/formula-enrichments.jsonl`, `output/correlation-tables.jsonl`, `output/issues.jsonl`, `output/validation-summary.json`, `output/pages/page-NNNN.json`, and `output/pages/page-NNNN.md`.
 - Preserve provenance on every logical node: page number, page artifact paths, and bounding boxes or spans where available.
 - Treat amendment/corrigendum markers such as `▼M8`, `▼C2`, and `►M17` as extraction artifacts, not first-class legal metadata.
+- Convert ad hoc review findings into durable parser logic, validation checks, agent task inputs, or repo instructions before relying on them in a production run.
+- Keep LLM/manual formula repairs in `formula-enrichments.jsonl` as an overlay with provenance; do not overwrite raw PDF-extracted node/page text.
 
 ## Sprint Workflow
 

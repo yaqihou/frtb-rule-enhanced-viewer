@@ -10,12 +10,15 @@ from clean_parse_frtb.constants import DEFAULT_OUTPUT, DEFAULT_PDF
 from clean_parse_frtb.correlations import build_correlations
 from clean_parse_frtb.document import write_document_record
 from clean_parse_frtb.entities import export_entities
+from clean_parse_frtb.enrichments import merge_formula_enrichments
 from clean_parse_frtb.extraction import extract_pages, inspect_pdf, parse_page_selection
 from clean_parse_frtb.hierarchy import build_nodes
 from clean_parse_frtb.html_app import build_review_report, build_viewer
 from clean_parse_frtb.io_utils import clean_output, read_jsonl, write_jsonl
+from clean_parse_frtb.markitdown_probe import build_markitdown_pages
 from clean_parse_frtb.markdown import build_markdown_for_output
 from clean_parse_frtb.references import build_references
+from clean_parse_frtb.snippets import build_geometry_snippets
 from clean_parse_frtb.validation import validate_output
 
 app = typer.Typer(no_args_is_help=True, help="Parse consolidated EU FRTB rules from PDF.")
@@ -80,6 +83,16 @@ def build_references_command(output: Path = typer.Option(DEFAULT_OUTPUT)) -> Non
     rprint({"references": len(refs), "issues": len(issues)})
 
 
+@app.command("build-snippets")
+def build_snippets_command(
+    output: Path = typer.Option(DEFAULT_OUTPUT),
+    pdf: Path = typer.Option(DEFAULT_PDF, exists=True, readable=True),
+) -> None:
+    """Build geometry-first PDF snippet anchors."""
+    snippets = build_geometry_snippets(output, pdf)
+    rprint({"snippets": len(snippets), "path": str(output / "snippets.jsonl")})
+
+
 @app.command("validate")
 def validate_command(
     output: Path = typer.Option(DEFAULT_OUTPUT),
@@ -112,13 +125,24 @@ def merge_agent_results_command(
     rprint({"merged_issues": len(merged)})
 
 
+@app.command("merge-formula-enrichments")
+def merge_formula_enrichments_command(
+    output: Path = typer.Option(DEFAULT_OUTPUT),
+    enrichments: Path = typer.Option(..., exists=True, readable=True),
+) -> None:
+    """Merge reviewed LLM/manual formula enrichments into the output overlay layer."""
+    merged = merge_formula_enrichments(output, enrichments)
+    rprint({"formula_enrichments": len(merged), "path": str(output / "formula-enrichments.jsonl")})
+
+
 @app.command("build-viewer")
 def build_viewer_command(
     output: Path = typer.Option(DEFAULT_OUTPUT),
     destination: Path | None = typer.Option(None),
+    mode: str = typer.Option("dev", help="Viewer mode: dev or prod."),
 ) -> None:
     """Build a standalone interactive HTML viewer from parser output."""
-    path = build_viewer(output, destination)
+    path = build_viewer(output, destination, mode)
     rprint({"viewer": str(path)})
 
 
@@ -131,6 +155,19 @@ def build_review_report_command(
     """Build a standalone HTML human review request report."""
     path = build_review_report(output, destination, limit)
     rprint({"review_report": str(path)})
+
+
+@app.command("probe-markitdown")
+def probe_markitdown_command(
+    pdf: Path = typer.Option(DEFAULT_PDF, exists=True, readable=True),
+    pages: str = typer.Option(..., help="Comma-separated pages/ranges to convert with MarkItDown."),
+    output: Path = typer.Option(DEFAULT_OUTPUT),
+) -> None:
+    """Generate optional MarkItDown page Markdown for extraction comparison."""
+    page_count = inspect_pdf(pdf)["page_count"]
+    selected = parse_page_selection(pages, page_count)
+    generated = build_markitdown_pages(pdf, output, selected)
+    rprint({"markitdown_pages": len(generated), "paths": [str(path) for path in generated]})
 
 
 @app.command("run-all")
@@ -148,6 +185,7 @@ def run_all(
     extracted = extract_pages(pdf, output, selected)
     issues = []
     issues.extend(build_markdown_for_output(output))
+    write_jsonl(output / "formula-enrichments.jsonl", [])
     issues.extend(export_entities(output))
     _, hierarchy_issues = build_nodes(output)
     issues.extend(hierarchy_issues)
@@ -155,6 +193,7 @@ def run_all(
     issues.extend(correlation_issues)
     _, reference_issues = build_references(output)
     issues.extend(reference_issues)
+    build_geometry_snippets(output, pdf)
     _append_issues(output, issues)
     summary, _ = validate_output(output, pdf if pages == "all" else None)
     write_document_record(output, pdf, summary)

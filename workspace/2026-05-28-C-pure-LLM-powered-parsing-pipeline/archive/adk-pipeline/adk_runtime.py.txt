@@ -1,0 +1,237 @@
+from __future__ import annotations
+
+import asyncio
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+from clean_parse_frtb_llm.config import LlmSettings
+from clean_parse_frtb_llm.prompts import build_region_prompt
+from pydantic import ValidationError
+
+from clean_parse_frtb_llm.schemas import LlmInputRecord, RegionParsePayload
+
+APP_NAME = "clean_parse_frtb_llm"
+USER_ID = "stage2_user"
+
+
+@dataclass(frozen=True)
+class AgentRunResult:
+    text: str
+    payload: RegionParsePayload
+    attempt_count: int
+    events: list[dict[str, Any]] = field(default_factory=list)
+
+
+class InvalidRegionPayloadError(ValueError):
+    def __init__(self, message: str, final_text: str, attempt_count: int, events: list[dict[str, Any]]):
+        super().__init__(message)
+        self.final_text = final_text
+        self.attempt_count = attempt_count
+        self.events = events
+
+
+async def run_adk_region(record: LlmInputRecord, settings: LlmSettings) -> AgentRunResult:
+    agent = create_region_parser_agent(settings)
+    prompt = build_region_prompt(record.stage1_context)
+    final_text, events, attempts = await run_agent_get_output(
+        agent=agent,
+        session_id=_session_id(record),
+        user_message=prompt,
+        settings=settings,
+    )
+    try:
+        payload = RegionParsePayload.model_validate(parse_json_output(final_text))
+    except (json.JSONDecodeError, ValidationError) as exc:
+        raise InvalidRegionPayloadError(
+            f"ADK final response was not a valid RegionParsePayload: {exc}",
+            final_text=final_text,
+            attempt_count=attempts,
+            events=events,
+        ) from exc
+    return AgentRunResult(text=final_text, payload=payload, attempt_count=attempts, events=events)
+
+
+def create_model(settings: LlmSettings):
+    from google.adk.models.lite_llm import LiteLlm
+
+    kwargs: dict[str, Any] = {"model": settings.model, "api_key": settings.api_key}
+    if settings.api_base:
+        kwargs[settings.endpoint_parameter] = settings.api_base
+    return LiteLlm(**kwargs)
+
+
+def create_region_parser_agent(settings: LlmSettings):
+    from google.adk.agents import LlmAgent
+
+    return LlmAgent(
+        model=create_model(settings),
+        name="bounded_region_parser",
+        description="Parses bounded FRTB regulation regions into strict JSON.",
+        instruction=(
+            "Return only a JSON object matching the supplied schema. "
+            "Use only the supplied Stage 1 context. Do not add commentary."
+        ),
+        output_key="region_parse_payload",
+    )
+
+
+async def run_agent_get_output(
+    agent: Any,
+    session_id: str,
+    user_message: str,
+    settings: LlmSettings,
+) -> tuple[str, list[dict[str, Any]], int]:
+    last_error: Exception | None = None
+    for attempt in range(1, settings.max_retries + 2):
+        try:
+            result = await asyncio.wait_for(
+                _run_agent_once(agent, session_id, user_message, attempt),
+                timeout=settings.timeout_seconds,
+            )
+            final_text, events = result
+            return final_text, events, attempt
+        except Exception as exc:
+            last_error = exc
+            if attempt > settings.max_retries or not _is_retryable(exc):
+                raise
+            await asyncio.sleep(settings.retry_delay_seconds * (2 ** (attempt - 1)))
+    raise RuntimeError("ADK agent run failed without an exception") from last_error
+
+
+async def _run_agent_once(
+    agent: Any, session_id: str, user_message: str, attempt: int
+) -> tuple[str, list[dict[str, Any]]]:
+    from google.adk.runners import Runner
+    from google.adk.sessions import InMemorySessionService
+    from google.genai import types
+
+    session_service = InMemorySessionService()
+    session = await session_service.create_session(
+        app_name=APP_NAME,
+        user_id=USER_ID,
+        session_id=f"{session_id}-attempt-{attempt}",
+    )
+    runner = Runner(agent=agent, app_name=APP_NAME, session_service=session_service)
+    final_text = ""
+    events: list[dict[str, Any]] = []
+    content = types.Content(role="user", parts=[types.Part(text=user_message)])
+    async for event in runner.run_async(
+        user_id=USER_ID,
+        session_id=session.id,
+        new_message=content,
+    ):
+        event_record = _event_record(event)
+        events.append(event_record)
+        if event_record.get("is_final") and event_record.get("text"):
+            final_text = str(event_record["text"])
+    return final_text, events
+
+
+def parse_json_output(text: str) -> Any:
+    stripped = _strip_json_fence(text)
+    try:
+        return json.loads(stripped)
+    except json.JSONDecodeError:
+        candidates = _json_object_candidates(stripped)
+        for candidate in candidates:
+            try:
+                parsed = json.loads(candidate)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(parsed, dict) and {"region_kind", "visible_text", "clean_text"} <= set(parsed):
+                return parsed
+        for candidate in candidates:
+            try:
+                return json.loads(candidate)
+            except json.JSONDecodeError:
+                continue
+        raise
+
+
+def _json_object_candidates(text: str) -> list[str]:
+    candidates: list[str] = []
+    starts = [idx for idx, char in enumerate(text) if char == "{"]
+    for start in starts:
+        depth = 0
+        in_string = False
+        escape = False
+        for index in range(start, len(text)):
+            char = text[index]
+            if escape:
+                escape = False
+                continue
+            if char == "\\":
+                escape = True
+                continue
+            if char == '"':
+                in_string = not in_string
+                continue
+            if in_string:
+                continue
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    candidates.append(text[start : index + 1])
+                    break
+    return sorted(candidates, key=len, reverse=True)
+
+
+def _strip_json_fence(text: str) -> str:
+    stripped = text.strip()
+    if not stripped.startswith("```"):
+        return stripped
+    lines = stripped.splitlines()
+    if lines and lines[0].strip().startswith("```"):
+        lines = lines[1:]
+    if lines and lines[-1].strip() == "```":
+        lines = lines[:-1]
+    return "\n".join(lines).strip()
+
+
+def _event_record(event: Any) -> dict[str, Any]:
+    record: dict[str, Any] = {
+        "author": getattr(event, "author", None),
+        "is_final": bool(event.is_final_response()),
+    }
+    content = getattr(event, "content", None)
+    parts = getattr(content, "parts", None) or []
+    texts = [part.text for part in parts if getattr(part, "text", None)]
+    if texts:
+        record["text"] = "\n".join(texts)
+    function_calls = []
+    function_responses = []
+    for part in parts:
+        function_call = getattr(part, "function_call", None)
+        if function_call:
+            function_calls.append(
+                {"name": function_call.name, "args": getattr(function_call, "args", None)}
+            )
+        function_response = getattr(part, "function_response", None)
+        if function_response:
+            function_responses.append(
+                {
+                    "name": function_response.name,
+                    "response": getattr(function_response, "response", None),
+                }
+            )
+    if function_calls:
+        record["function_calls"] = function_calls
+    if function_responses:
+        record["function_responses"] = function_responses
+    return record
+
+
+def _is_retryable(exc: Exception) -> bool:
+    name = type(exc).__name__.lower()
+    message = str(exc).lower()
+    return any(
+        token in name or token in message
+        for token in ["timeout", "connect", "network", "rate", "429", "500", "server"]
+    ) or isinstance(exc, (asyncio.TimeoutError, TimeoutError, ConnectionError, OSError))
+
+
+def _session_id(record: LlmInputRecord) -> str:
+    return record.id.replace(":", "-").replace("/", "-")

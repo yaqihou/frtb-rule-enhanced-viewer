@@ -1,0 +1,35 @@
+{
+  "api_base_label": "https://api.z.ai/api/coding/paas/v4",
+  "batch_size": 1,
+  "cache_dir": "output-llm-cache",
+  "concurrency": 1,
+  "counts": {
+    "inputs": 2
+  },
+  "created_at": "2026-05-28T20:43:19.734409+00:00",
+  "endpoint_parameter": "api_base",
+  "input_mode": "image_crop",
+  "max_retries": 3,
+  "model": "zai/glm-5.1",
+  "prompt_template_ids": [
+    "bounded-region-parser-v1"
+  ],
+  "provider": "mock",
+  "raw_response_dir": "output-llm-cache/raw-responses",
+  "run_id": "llm-run:2026-05-28T20:43:19.734409+00:00",
+  "schema_ids": [
+    "llm-region-parse-v1"
+  ],
+  "schema_version": "0.1.0-dev",
+  "stage1_input_checksums": {
+    "document.json": "cf01b4f3e90d40cc7f7ff68a1e06251e6820b9e54cbf749f2f4a71c8f27182e4",
+    "issues.jsonl": "1fe904c1923866437598439252080981e9cfc58ca5c53b93f690a96c27875ce0",
+    "nodes.jsonl": "f7673dc5e4f5db3603a339e9877e2a8d157350e77b815ac27b8b2bbab707ba95",
+    "references.jsonl": "c1f95e63b6731c5b337c2317712db20cd9c36e8f6190572858b369aa9884a7dc",
+    "snippets.jsonl": "d1f3ae20fcc508db53fab29936a0e200467fadeeb1964f927d2c82b39a2e98c3",
+    "validation-summary.json": "a58a53d2026000a064d264e943671782eb0e28958b71458126bae3632e72fc62"
+  },
+  "stage1_output_path": "output",
+  "status": "inputs_built",
+  "timeout_seconds": 120
+}

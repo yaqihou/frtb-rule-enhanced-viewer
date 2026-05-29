@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Stage 2 Parser Result Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["task_id", "input_id", "input_sha256", "status", "payload", "issues", "confidence", "notes"],
+  "properties": {
+    "task_id": {"type": "string"},
+    "input_id": {"type": "string"},
+    "input_sha256": {"type": "string"},
+    "status": {"enum": ["valid", "needs_review", "rejected", "error"]},
+    "payload": {
+      "anyOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["region_kind", "visible_text", "clean_text", "structure", "references", "formulas", "tables", "footnotes", "quality"],
+          "properties": {
+            "region_kind": {"type": "string"},
+            "visible_text": {"type": "string"},
+            "clean_text": {"type": "string"},
+            "structure": {"type": "array", "items": {"type": "object"}},
+            "references": {"type": "array", "items": {"type": "object"}},
+            "formulas": {"type": "array", "items": {"type": "object"}},
+            "tables": {"type": "array", "items": {"type": "object"}},
+            "footnotes": {"type": "array", "items": {"type": "object"}},
+            "quality": {"type": "object"}
+          }
+        }
+      ]
+    },
+    "issues": {"type": "array", "items": {"type": "string"}},
+    "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "notes": {"type": "array", "items": {"type": "string"}}
+  }
+}

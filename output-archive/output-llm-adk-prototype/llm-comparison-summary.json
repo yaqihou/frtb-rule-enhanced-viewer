@@ -1,0 +1,18 @@
+{
+  "checks": [
+    {
+      "name": "llm_nodes_map_to_stage1_nodes",
+      "severity": "critical",
+      "status": "pass"
+    }
+  ],
+  "metrics": {
+    "covered_stage1_node_count": 1,
+    "stage1_node_count": 6851,
+    "stage1_reference_count": 7672,
+    "stage2_node_count": 1,
+    "stage2_reference_count": 4
+  },
+  "schema_version": "0.1.0-dev",
+  "status": "pass"
+}

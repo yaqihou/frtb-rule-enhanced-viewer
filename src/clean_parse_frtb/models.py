@@ -26,6 +26,7 @@ class EntityCandidate(FRTBModel):
     confidence: float = 0.5
     source_block_ids: list[str] = Field(default_factory=list)
     asset_path: str | None = None
+    snippet_id: str | None = None
     data: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -53,14 +54,44 @@ class ProvenanceSpan(FRTBModel):
     char_start: int | None = None
     char_end: int | None = None
     bbox: list[float] | None = None
+    bbox_units: str = "pdf_points"
+    coordinate_origin: str = "top_left"
 
 
 class Provenance(FRTBModel):
     pages: list[int]
     page_spans: list[ProvenanceSpan] = Field(default_factory=list)
+    snippets: list[str] = Field(default_factory=list)
     source_markdown: list[str] = Field(default_factory=list)
     source_page_json: list[str] = Field(default_factory=list)
     extraction_method: str
+
+
+class GeometrySnippetRecord(FRTBModel):
+    id: str
+    kind: Literal["node", "table", "formula", "figure", "footnote", "issue_evidence", "page_region"]
+    source_node_id: str | None = None
+    entity_id: str | None = None
+    issue_id: str | None = None
+    source_pdf: str
+    source_pdf_checksum: str | None = None
+    page_number: int
+    page_index: int
+    page_width: float
+    page_height: float
+    page_rotation: int
+    bbox: list[float]
+    bbox_units: str = "pdf_points"
+    coordinate_origin: Literal["top_left", "bottom_left"] = "top_left"
+    raw_bbox: list[float] | None = None
+    raw_coordinate_origin: str | None = None
+    text_block_ids: list[str] = Field(default_factory=list)
+    line_ids: list[str] = Field(default_factory=list)
+    char_spans: list[dict[str, int | None]] = Field(default_factory=list)
+    highlight_padding_points: float = 4.0
+    viewer_hint: dict[str, Any] = Field(default_factory=dict)
+    confidence: float = 1.0
+    issues: list[str] = Field(default_factory=list)
 
 
 class NodeRecord(FRTBModel):
@@ -75,6 +106,7 @@ class NodeRecord(FRTBModel):
     order: int
     text_original: str
     text_clean: str
+    text_render: str = ""
     source: Provenance
     entities: list[str] = Field(default_factory=list)
     references: list[str] = Field(default_factory=list)
@@ -87,6 +119,8 @@ class ReferenceRecord(FRTBModel):
     id: str
     source_node_id: str
     source_text: str
+    source_start: int | None = None
+    source_end: int | None = None
     normalized_text: str
     reference_type: str
     target_candidates: list[dict[str, Any]] = Field(default_factory=list)
@@ -109,6 +143,23 @@ class CorrelationRecord(FRTBModel):
     legacy_act: dict[str, Any] = Field(default_factory=dict)
     source: Provenance
     confidence: float = 0.5
+    issues: list[str] = Field(default_factory=list)
+
+
+class FormulaEnrichmentRecord(FRTBModel):
+    id: str
+    node_id: str
+    entity_ids: list[str] = Field(default_factory=list)
+    source_block_ids: list[str] = Field(default_factory=list)
+    source_page: int
+    source: Provenance
+    raw_text: str
+    latex: str
+    markdown: str
+    explanation: str | None = None
+    confidence: float
+    method: Literal["llm_candidate", "llm_reviewed", "manual_reviewed"]
+    status: Literal["candidate", "reviewed", "accepted", "rejected"] = "candidate"
     issues: list[str] = Field(default_factory=list)
 
 
@@ -157,4 +208,5 @@ class AgentResult(FRTBModel):
     status: Literal["accepted", "needs_review", "rejected"]
     findings: list[dict[str, Any]] = Field(default_factory=list)
     proposed_issues: list[IssueRecord] = Field(default_factory=list)
+    proposed_formula_enrichments: list[FormulaEnrichmentRecord] = Field(default_factory=list)
     proposed_patches: list[dict[str, Any]] = Field(default_factory=list)

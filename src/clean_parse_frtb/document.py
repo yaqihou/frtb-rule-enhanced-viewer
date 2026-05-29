@@ -21,6 +21,8 @@ def write_document_record(output: Path, pdf: Path, validation: ValidationSummary
         )
     nodes = read_jsonl(output / "nodes.jsonl")
     references = read_jsonl(output / "references.jsonl")
+    formula_enrichments = read_jsonl(output / "formula-enrichments.jsonl")
+    snippets = read_jsonl(output / "snippets.jsonl")
     correlations = read_jsonl(output / "correlation-tables.jsonl")
     issues = read_jsonl(output / "issues.jsonl")
     generated_pages = len(list((output / "pages").glob("page-*.json")))
@@ -39,6 +41,8 @@ def write_document_record(output: Path, pdf: Path, validation: ValidationSummary
             "document": str(output / "document.json"),
             "nodes": str(output / "nodes.jsonl"),
             "references": str(output / "references.jsonl"),
+            "formula_enrichments": str(output / "formula-enrichments.jsonl"),
+            "snippets": str(output / "snippets.jsonl"),
             "correlation_tables": str(output / "correlation-tables.jsonl"),
             "issues": str(output / "issues.jsonl"),
             "validation_summary": str(output / "validation-summary.json"),
@@ -49,6 +53,8 @@ def write_document_record(output: Path, pdf: Path, validation: ValidationSummary
             "generated_pages": generated_pages,
             "nodes": len(nodes),
             "references": len(references),
+            "formula_enrichments": len(formula_enrichments),
+            "snippets": len(snippets),
             "correlations": len(correlations),
             "issues": len(issues),
         },

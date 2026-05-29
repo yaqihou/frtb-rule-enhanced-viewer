@@ -13,6 +13,25 @@ def clean_legal_text(text: str) -> str:
     return normalize_ws(text)
 
 
+def clean_render_text(text: str) -> str:
+    lines = []
+    for line in text.splitlines():
+        is_marker_only = bool(re.fullmatch(r"\s*[▼►◄][A-Z]\d+\s*", line))
+        cleaned = re.sub(r"[▼►◄][A-Z]\d+", "", line).strip()
+        if is_marker_only:
+            continue
+        if cleaned:
+            lines.append(normalize_ws(cleaned))
+        elif lines and lines[-1] != "":
+            lines.append("")
+    return "\n".join(lines).strip()
+
+
+def is_page_header_footer(text: str) -> bool:
+    text = normalize_ws(text)
+    return bool(re.match(r"^\d{5}R\d{4}\s+—\s+[A-Z]{2}\s+—\s+\d{2}\.\d{2}\.\d{4}\s+—\s+\d{3}\.\d{3}\s+—\s+\d+$", text))
+
+
 def slug_part(value: str) -> str:
     value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
     value = re.sub(r"[^A-Za-z0-9]+", "-", value).strip("-").lower()

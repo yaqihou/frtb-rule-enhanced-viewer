@@ -7,7 +7,14 @@ from pathlib import Path
 from clean_parse_frtb.constants import DOCUMENT_ID
 from clean_parse_frtb.io_utils import read_json, write_jsonl
 from clean_parse_frtb.models import IssueRecord, NodeRecord, PageRecord, Provenance, ProvenanceSpan
-from clean_parse_frtb.text_utils import clean_legal_text, normalize_ws, roman_to_int, slug_part
+from clean_parse_frtb.text_utils import (
+    clean_legal_text,
+    clean_render_text,
+    is_page_header_footer,
+    normalize_ws,
+    roman_to_int,
+    slug_part,
+)
 
 
 HEADING_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
@@ -15,12 +22,35 @@ HEADING_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("title", re.compile(r"^TITLE\s+([IVXLCDM0-9]+)\b(?:\s+(.+))?$", re.I)),
     ("chapter", re.compile(r"^CHAPTER\s+([IVXLCDM0-9]+)\b(?:\s+(.+))?$", re.I)),
     ("section", re.compile(r"^SECTION\s+([0-9A-Z]+)\b(?:\s+(.+))?$", re.I)),
-    ("subsection", re.compile(r"^Sub-?Section\s+([0-9A-Z]+)\b(?:\s+(.+))?$", re.I)),
+    ("subsection", re.compile(r"^Sub-?Section\s+-?\s*([0-9A-Z]+[a-z]?)\b(?:\s+(.+))?$", re.I)),
     ("annex", re.compile(r"^ANNEX\s+([IVXLCDM0-9]+)\b(?:\s+(.+))?$", re.I)),
     ("article", re.compile(r"^Article\s+(\d+[a-zA-Z]?)\b(?:\s+(.+))?$", re.I)),
 ]
 
+DISPLAY_SPACED_HEADING_PREFIX_RE = re.compile(
+    r"^(?P<prefix>"
+    r"(?:P\s*A\s*R\s*T)"
+    r"|(?:T\s*I\s*T\s*L\s*E)"
+    r"|(?:C\s*H\s*A\s*P\s*T\s*E\s*R)"
+    r"|(?:S\s*E\s*C\s*T\s*I\s*O\s*N)"
+    r"|(?:S\s*U\s*B\s*-?\s*S\s*E\s*C\s*T\s*I\s*O\s*N)"
+    r"|(?:A\s*N\s*N\s*E\s*X)"
+    r")\b(?P<rest>.*)$",
+    re.I,
+)
+
+DISPLAY_SPACED_WORDS = {
+    "ANNEX": "ANNEX",
+    "CHAPTER": "CHAPTER",
+    "PART": "PART",
+    "SECTION": "SECTION",
+    "SUB-SECTION": "Sub-Section",
+    "SUBSECTION": "Subsection",
+    "TITLE": "TITLE",
+}
+
 PARAGRAPH_RE = re.compile(r"^(\d+[a-z]?)\.\s+(.+)", re.I | re.S)
+NUMERIC_POINT_RE = re.compile(r"^\((\d+[a-z]?)\)\s+(.+)", re.I | re.S)
 POINT_RE = re.compile(r"^\(([a-z])\)\s+(.+)", re.I | re.S)
 SUBPOINT_RE = re.compile(r"^\(([ivxlcdm]+)\)\s+(.+)", re.I | re.S)
 
@@ -79,6 +109,8 @@ class HierarchyBuilder:
             text = clean_legal_text(block.text)
             if not text:
                 continue
+            if is_page_header_footer(block.text):
+                continue
             heading = _match_heading(text)
             if heading:
                 node_type, number, title = heading
@@ -100,6 +132,7 @@ class HierarchyBuilder:
                 continue
 
             para = PARAGRAPH_RE.match(text)
+            numeric_point = NUMERIC_POINT_RE.match(text)
             point = POINT_RE.match(text)
             subpoint = SUBPOINT_RE.match(text)
             if para and current_article:
@@ -115,6 +148,19 @@ class HierarchyBuilder:
                     body=para.group(2),
                 )
                 self.stack["paragraph"] = node.id
+            elif numeric_point and self.stack.get("paragraph"):
+                self._clear_below("point")
+                node = self._add_node(
+                    "point",
+                    f"({numeric_point.group(1)})",
+                    numeric_point.group(1).lower(),
+                    None,
+                    block.text,
+                    page,
+                    block.id,
+                    body=numeric_point.group(2),
+                )
+                self.stack["point"] = node.id
             elif point and self.stack.get("paragraph"):
                 self._clear_below("point")
                 node = self._add_node(
@@ -156,6 +202,7 @@ class HierarchyBuilder:
     def finalize(self) -> None:
         for node in self.nodes:
             node.text_clean = clean_legal_text(node.text_original)
+            node.text_render = clean_render_text(node.text_original)
             node.confidence = 0.65 if node.issues else node.confidence
             seen_pages = sorted(set(node.source.pages))
             node.source.pages = seen_pages
@@ -201,10 +248,15 @@ class HierarchyBuilder:
 
     def _append_text(self, node_id: str, text: str, page: PageRecord, block_id: str) -> None:
         node = self.by_id[node_id]
+        block = _block_by_id(page, block_id)
         node.text_original = (node.text_original + "\n" + text).strip()
         node.source.pages.append(page.page_number)
         node.source.page_spans.append(
-            ProvenanceSpan(page_number=page.page_number, block_ids=[block_id])
+            ProvenanceSpan(
+                page_number=page.page_number,
+                block_ids=[block_id],
+                bbox=block.bbox if block else None,
+            )
         )
         page_json = str(self.output / "pages" / f"page-{page.page_number:04d}.json")
         page_md = str(self.output / "pages" / f"page-{page.page_number:04d}.md")
@@ -275,11 +327,30 @@ class HierarchyBuilder:
 
 def _match_heading(text: str) -> tuple[str, str, str | None] | None:
     first_line = text.splitlines()[0].strip()
-    for node_type, pattern in HEADING_PATTERNS:
-        match = pattern.match(first_line)
-        if match:
-            return node_type, match.group(1), match.group(2)
+    for candidate in _heading_candidates(first_line):
+        for node_type, pattern in HEADING_PATTERNS:
+            match = pattern.match(candidate)
+            if match:
+                return node_type, match.group(1), match.group(2)
     return None
+
+
+def _heading_candidates(first_line: str) -> list[str]:
+    collapsed = _collapse_display_spaced_heading(first_line)
+    if collapsed == first_line:
+        return [first_line]
+    return [first_line, collapsed]
+
+
+def _collapse_display_spaced_heading(first_line: str) -> str:
+    match = DISPLAY_SPACED_HEADING_PREFIX_RE.match(first_line)
+    if not match:
+        return first_line
+    prefix = re.sub(r"\s+", "", match.group("prefix")).upper()
+    normalized_prefix = DISPLAY_SPACED_WORDS[prefix]
+    rest = normalize_ws(match.group("rest"))
+    rest = re.sub(r"^([0-9IVXLCDM]+)\s+([a-z])\b", r"\1\2", rest, flags=re.I)
+    return normalize_ws(f"{normalized_prefix} {rest}")
 
 
 def _label(node_type: str, number: str) -> str:
@@ -291,10 +362,21 @@ def _label(node_type: str, number: str) -> str:
 
 
 def _source(page: PageRecord, block_id: str, output: Path) -> Provenance:
+    block = _block_by_id(page, block_id)
     return Provenance(
         pages=[page.page_number],
-        page_spans=[ProvenanceSpan(page_number=page.page_number, block_ids=[block_id])],
+        page_spans=[
+            ProvenanceSpan(
+                page_number=page.page_number,
+                block_ids=[block_id],
+                bbox=block.bbox if block else None,
+            )
+        ],
         source_markdown=[str(output / "pages" / f"page-{page.page_number:04d}.md")],
         source_page_json=[str(output / "pages" / f"page-{page.page_number:04d}.json")],
         extraction_method="pymupdf_text_rules",
     )
+
+
+def _block_by_id(page: PageRecord, block_id: str):
+    return next((block for block in page.text_blocks if block.id == block_id), None)
